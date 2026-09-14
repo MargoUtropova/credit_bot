@@ -20,7 +20,13 @@ def _load_credit_info() -> pd.DataFrame:
     if not os.path.exists(CREDIT_INFO_FILE):
         return pd.DataFrame(columns=CARD_INFO_NAMES.keys())
 
-    df = pd.read_csv(CREDIT_INFO_FILE, encoding="utf-8")
+    df = pd.read_csv(CREDIT_INFO_FILE, encoding="utf-8", dtype={
+            "card_name": "string",
+            "telegram_chat_id": "string",
+            "bic": "string",
+            "account": "string",
+            "remarks": "string"
+        },)
 
     for column in CARD_INFO_NAMES:
         if column not in df.columns:

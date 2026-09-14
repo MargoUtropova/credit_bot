@@ -120,6 +120,7 @@ CARD_INFO_NAMES = {
     "bic":"БИК",
     "account":"номер счета",
     "telegram_chat_id": "айди",
+    "remarks": "особые условия"
 }
 CARD_FIELDS_LONG = [
     "card_name",
@@ -133,6 +134,7 @@ CARD_FIELDS_LONG = [
     "paid",
     "bic",
     "account",
+    "remarks"
 ]
 
 CARD_FIELDS_SHORT = [

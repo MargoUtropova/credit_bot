@@ -127,9 +127,13 @@ def _build_card_report(row: pd.Series) -> str:
         f"Оплатить до: {_format_date(row['pay_until'])}\n"
         f"Долг: {_format_money(row['debt'])}\n"
         f"Кредитный лимит: {_format_money(row['limit'])}\n"
+
     )
 
     # Дополнительные поля показываем только если они реально есть в схеме.
+    if "remarks" in row.index:
+        remarks = "—" if _is_empty(row["remarks"]) else str(row["remarks"]).strip()
+        text += f"Особые условия: {remarks}\n"
     if "bic" in row.index:
         bic = "—" if _is_empty(row["bic"]) else str(row["bic"]).strip()
         text += f"БИК: {bic}\n"

@@ -31,7 +31,8 @@ from funcs.validation import (
 )
 from funcs.formatting import (
     _get_field_prompt,
-    _is_empty
+    _is_empty,
+    _format_date
                               )
 from keyboards.keyboards import (
     get_all_cards_keyboard,
@@ -114,6 +115,9 @@ async def show_current_field(
         return
 
     value = df.at[row_index, field]
+
+    if field in {"grace_till", "check_date", "pay_until"}:
+        value = _format_date(value)
 
     text = _get_field_prompt(field, value)
 
