@@ -1,15 +1,13 @@
-
 import pandas as pd
-
 from aiogram.types import (
     InlineKeyboardButton,
     InlineKeyboardMarkup,
     KeyboardButton,
     ReplyKeyboardMarkup,
 )
+
 from funcs.data import _load_credit_info
 from lexicon.lexicon import LEXICON_COMMANDS_RU
-
 
 # ---------------------------------------------------------------------------
 # Главное меню
@@ -34,6 +32,7 @@ menu_keyboard = ReplyKeyboardMarkup(
 # Общая inline-кнопка возврата в главное меню
 # ---------------------------------------------------------------------------
 
+
 def _get_back_button() -> InlineKeyboardButton:
     """Создаёт inline-кнопку «Назад в меню»."""
 
@@ -54,6 +53,7 @@ def _get_back_button() -> InlineKeyboardButton:
 # Клавиатура после просмотра информации о карте
 # ---------------------------------------------------------------------------
 
+
 def get_paid_keyboard(card_name: str) -> InlineKeyboardMarkup:
     """Создаёт клавиатуру для выбранной карты.
 
@@ -69,17 +69,13 @@ def get_paid_keyboard(card_name: str) -> InlineKeyboardMarkup:
                 InlineKeyboardButton(
                     text="Оплачено",
                     callback_data=f"paid:{card_name}",
-                )
-            ,
-
+                ),
                 InlineKeyboardButton(
                     text="Изменить",
                     callback_data=f"edit:{card_name}",
-                )
-            ,
-
+                ),
                 _get_back_button(),
-        ]
+            ]
         ]
     )
 
@@ -87,6 +83,7 @@ def get_paid_keyboard(card_name: str) -> InlineKeyboardMarkup:
 # ---------------------------------------------------------------------------
 # Список карт
 # ---------------------------------------------------------------------------
+
 
 def get_cards_keyboard(chat_id: int) -> InlineKeyboardMarkup:
     """Создаёт inline-клавиатуру со списком карт пользователя.
@@ -102,8 +99,7 @@ def get_cards_keyboard(chat_id: int) -> InlineKeyboardMarkup:
     df = _load_credit_info()
 
     user_cards = df[
-        df["telegram_chat_id"].astype(str).str.strip()
-        == str(chat_id).strip()
+        df["telegram_chat_id"].astype(str).str.strip() == str(chat_id).strip()
     ]
 
     keyboard = []
@@ -128,7 +124,7 @@ def get_cards_keyboard(chat_id: int) -> InlineKeyboardMarkup:
                 )
             ]
         )
-     # Режим редактирования списка.
+    # Режим редактирования списка.
     keyboard.append(
         [
             InlineKeyboardButton(
@@ -146,6 +142,7 @@ def get_cards_keyboard(chat_id: int) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         inline_keyboard=keyboard,
     )
+
 
 # ---------клава без фильтра по пользователю ---
 def get_all_cards_keyboard() -> InlineKeyboardMarkup:
@@ -194,9 +191,11 @@ def get_all_cards_keyboard() -> InlineKeyboardMarkup:
         inline_keyboard=keyboard,
     )
 
+
 # ---------------------------------------------------------------------------
 # Клавиатура редактирования обычного поля
 # ---------------------------------------------------------------------------
+
 
 def get_edit_field_keyboard(field: str) -> InlineKeyboardMarkup:
     """Создаёт клавиатуру для обычного поля FSM.
@@ -228,6 +227,7 @@ def get_edit_field_keyboard(field: str) -> InlineKeyboardMarkup:
 # Клавиатура редактирования статуса оплаты
 # ---------------------------------------------------------------------------
 
+
 def get_paid_edit_keyboard() -> InlineKeyboardMarkup:
     """Создаёт клавиатуру для поля `paid`.
 
@@ -243,25 +243,22 @@ def get_paid_edit_keyboard() -> InlineKeyboardMarkup:
                 InlineKeyboardButton(
                     text="✅ Оплачено",
                     callback_data="set_paid:true",
-                )
-            ,
-
+                ),
                 InlineKeyboardButton(
                     text="❌ Не оплачено",
                     callback_data="set_paid:false",
-                )]
-            ,
-
-                [InlineKeyboardButton(
+                ),
+            ],
+            [
+                InlineKeyboardButton(
                     text="Далее",
                     callback_data="field_next:paid",
-                )
-            ,
-
+                ),
                 _get_back_button(),
-            ]
+            ],
         ]
     )
+
 
 # ---------------------------------------------------
 #  клавиатура удаления карты из списка
@@ -273,8 +270,8 @@ def get_cards_delete_keyboard(chat_id: int) -> InlineKeyboardMarkup:
     df = _load_credit_info()
 
     user_cards = df[
-        df["telegram_chat_id"].astype(str).str.strip()
-        == str(chat_id).strip()]
+        df["telegram_chat_id"].astype(str).str.strip() == str(chat_id).strip()
+    ]
 
     keyboard = []
 
@@ -289,25 +286,36 @@ def get_cards_delete_keyboard(chat_id: int) -> InlineKeyboardMarkup:
         if not card_name:
             continue
 
-        keyboard.append([
+        keyboard.append(
+            [
                 InlineKeyboardButton(
                     text=f"🗑 {card_name}",
-                    callback_data=f"delete_card:{card_name}",)])
+                    callback_data=f"delete_card:{card_name}",
+                )
+            ]
+        )
 
     keyboard.append([_get_back_button()])
 
     return InlineKeyboardMarkup(
         inline_keyboard=keyboard,
     )
+
+
 def get_delete_card_keyboard(
-            # chat_id: int,#нужен ли он или берется из хэндлера итак?
-                         card_name: str) -> InlineKeyboardMarkup:
-    """ создает клаву ДА/НЕТ для подтверждения удаления"""
+    # chat_id: int,#нужен ли он или берется из хэндлера итак?
+    card_name: str,
+) -> InlineKeyboardMarkup:
+    """создает клаву ДА/НЕТ для подтверждения удаления"""
     keyboard = [
-        [InlineKeyboardButton(text="ДА", callback_data= f"confirm_delete:{card_name}"),
-        # InlineKeyboardButton(text="НЕТ"), #будет просто возврат в меню
-        _get_back_button()]
+        [
+            InlineKeyboardButton(
+                text="ДА", callback_data=f"confirm_delete:{card_name}"
+            ),
+            # InlineKeyboardButton(text="НЕТ"), #будет просто возврат в меню
+            _get_back_button(),
+        ]
     ]
     return InlineKeyboardMarkup(
-            inline_keyboard=keyboard,
-        )
+        inline_keyboard=keyboard,
+    )

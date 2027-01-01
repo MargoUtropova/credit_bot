@@ -40,9 +40,7 @@ async def main() -> None:
         dp.startup.register(set_main_menu)
 
         # Запускаем фоновую задачу для ежедневной проверки платежей.
-        reminder_task = asyncio.create_task(
-            payment_reminder(bot)
-        )
+        reminder_task = asyncio.create_task(payment_reminder(bot))
 
         try:
             # Удаляем webhook и пропускаем накопившиеся обновления.

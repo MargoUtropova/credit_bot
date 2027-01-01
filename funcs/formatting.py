@@ -1,4 +1,5 @@
 import pandas as pd
+
 from lexicon.lexicon import CARD_INFO_NAMES
 
 
@@ -112,11 +113,7 @@ def _build_card_report(row: pd.Series) -> str:
 
     nickname = _get_username(chat_id)
 
-    card_name = (
-        "—"
-        if _is_empty(row["card_name"])
-        else str(row["card_name"]).strip()
-    )
+    card_name = "—" if _is_empty(row["card_name"]) else str(row["card_name"]).strip()
 
     text = (
         f"<b>{nickname}</b>\n\n"
@@ -127,7 +124,6 @@ def _build_card_report(row: pd.Series) -> str:
         f"Оплатить до: {_format_date(row['pay_until'])}\n"
         f"Долг: {_format_money(row['debt'])}\n"
         f"Кредитный лимит: {_format_money(row['limit'])}\n"
-
     )
 
     # Дополнительные поля показываем только если они реально есть в схеме.

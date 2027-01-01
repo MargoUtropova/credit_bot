@@ -1,4 +1,3 @@
-
 from aiogram import F, Router
 from aiogram.filters import Command, StateFilter
 from aiogram.fsm.context import FSMContext
@@ -7,45 +6,41 @@ from aiogram.types import (
     Message,
     ReplyKeyboardRemove,
 )
-from lexicon.lexicon import CARD_INFO_NAMES, CARD_FIELDS_LONG
+
 from funcs.data import (
+    _load_credit_info,
     create_empty_card,
+    delete_card,
     delete_card_row,
-    get_card_row_index,
-    get_user_card_row_index,
-    get_detailed_card_info,
     get_all_unpaid_payments,
+    get_card_row_index,
+    get_detailed_card_info,
+    get_user_card_row_index,
     mark_card_as_paid,
     register_user,
     total_debt,
     update_card_field,
     update_card_timestamp,
-    _load_credit_info,
-    delete_card
 )
+from funcs.formatting import _format_date, _get_field_prompt, _is_empty
 from funcs.validation import (
+    _validate_card_name,
     normalize_date,
     normalize_money,
     normalize_text,
-    _validate_card_name,
 )
-from funcs.formatting import (
-    _get_field_prompt,
-    _is_empty,
-    _format_date
-                              )
 from keyboards.keyboards import (
     get_all_cards_keyboard,
+    get_cards_delete_keyboard,
     get_cards_keyboard,
+    get_delete_card_keyboard,
     get_edit_field_keyboard,
     get_paid_edit_keyboard,
     get_paid_keyboard,
-    menu_keyboard, get_cards_delete_keyboard,
-    get_delete_card_keyboard
+    menu_keyboard,
 )
-from lexicon.lexicon import LEXICON_RU
+from lexicon.lexicon import CARD_FIELDS_LONG, CARD_INFO_NAMES, LEXICON_RU
 from states.states import CardForm
-
 
 router = Router()
 
@@ -53,17 +48,14 @@ router = Router()
 # CARD_FIELDS_LONG содержит поля CSV. Для FSM берём только те,
 # которые действительно вводит пользователь.
 EDITABLE_CARD_FIELDS = tuple(
-    field
-    for field in CARD_FIELDS_LONG
-    if field not in {"updated", "telegram_chat_id"}
+    field for field in CARD_FIELDS_LONG if field not in {"updated", "telegram_chat_id"}
 )
-
-
 
 
 # ----------------------------------------------------------------------
 # Вспомогательные функции
 # ----------------------------------------------------------------------
+
 
 def _get_current_field(data: dict):
     """Получить имя текущего поля FSM."""
@@ -123,15 +115,11 @@ async def show_current_field(
 
     if field == "paid":
         await message.answer(
-            text,
-            reply_markup=get_paid_edit_keyboard(),
-            parse_mode="HTML"
+            text, reply_markup=get_paid_edit_keyboard(), parse_mode="HTML"
         )
     else:
         await message.answer(
-            text,
-            reply_markup=get_edit_field_keyboard(field),
-            parse_mode="HTML"
+            text, reply_markup=get_edit_field_keyboard(field), parse_mode="HTML"
         )
 
 
@@ -193,6 +181,7 @@ async def cancel_card_form(
 # /start
 # ----------------------------------------------------------------------
 
+
 @router.message(Command("start"))
 async def start_handler(
     message: Message,
@@ -230,6 +219,7 @@ async def start_handler(
 # ----------------------------------------------------------------------
 # Меню
 # ----------------------------------------------------------------------
+
 
 @router.message(Command("menu"))
 @router.message(F.text == "Назад в меню")
@@ -278,6 +268,7 @@ async def process_menu_callback(
 # Мои карты
 # ----------------------------------------------------------------------
 
+
 @router.message(
     StateFilter(None),
     Command("cards"),
@@ -318,9 +309,7 @@ async def process_card_callback(
         return
 
     await callback.message.answer(
-        text,
-        reply_markup=get_paid_keyboard(card_name),
-        parse_mode="HTML"
+        text, reply_markup=get_paid_keyboard(card_name), parse_mode="HTML"
     )
 
     await callback.answer()
@@ -329,6 +318,7 @@ async def process_card_callback(
 # ----------------------------------------------------------------------
 # Все карты
 # ----------------------------------------------------------------------
+
 
 @router.message(
     StateFilter(None),
@@ -346,9 +336,11 @@ async def all_cards_handler(message: Message):
         reply_markup=get_all_cards_keyboard(),
     )
 
+
 # ----------------------------------------------------------------------
 # Оплата
 # ----------------------------------------------------------------------
+
 
 @router.callback_query(F.data.startswith("paid:"))
 async def process_paid_callback(
@@ -380,6 +372,7 @@ async def process_paid_callback(
 # ----------------------------------------------------------------------
 # Добавление карты
 # ----------------------------------------------------------------------
+
 
 @router.message(
     StateFilter(None),
@@ -417,7 +410,7 @@ async def add_card_handler(
         "<code>НазваниеБанка_1234</code>\n\n"
         "Например: <code>Tinkoff_1234</code>",
         reply_markup=ReplyKeyboardRemove(),
-        parse_mode="HTML"
+        parse_mode="HTML",
     )
 
     await show_current_field(message, state)
@@ -426,6 +419,7 @@ async def add_card_handler(
 # ----------------------------------------------------------------------
 # Редактирование существующей карты
 # ----------------------------------------------------------------------
+
 
 @router.callback_query(F.data.startswith("edit:"))
 async def process_edit_callback(
@@ -473,6 +467,7 @@ async def process_edit_callback(
 # Кнопка «Изменить» у поля
 # ----------------------------------------------------------------------
 
+
 @router.callback_query(
     CardForm.editing,
     F.data.startswith("field_edit:"),
@@ -510,23 +505,14 @@ async def process_field_edit_callback(
 
     elif field in {"grace_till", "check_date", "pay_until"}:
         text = (
-            f"<b>{field_title}</b>\n\n"
-            "Введите дату в формате:\n"
-            "<code>ДД.ММ.ГГГГ</code>"
+            f"<b>{field_title}</b>\n\nВведите дату в формате:\n<code>ДД.ММ.ГГГГ</code>"
         )
 
     elif field in {"min_pay", "debt", "limit"}:
-        text = (
-            f"<b>{field_title}</b>\n\n"
-            "Введите сумму числом."
-        )
+        text = f"<b>{field_title}</b>\n\nВведите сумму числом."
 
     elif field == "paid":
-        text = (
-            "<b>Оплачено</b>\n\n"
-            "Выберите нужный статус кнопками ниже."
-
-        )
+        text = "<b>Оплачено</b>\n\nВыберите нужный статус кнопками ниже."
 
     else:
         text = f"Введите новое значение для поля «{field_title}»."
@@ -539,6 +525,7 @@ async def process_field_edit_callback(
 # ----------------------------------------------------------------------
 # Кнопка «Далее»
 # ----------------------------------------------------------------------
+
 
 @router.callback_query(
     CardForm.editing,
@@ -564,10 +551,7 @@ async def process_field_next_callback(
         return
 
     # Для новой карты название обязательно.
-    if (
-        data.get("mode") == "add"
-        and field == "card_name"
-    ):
+    if data.get("mode") == "add" and field == "card_name":
         df = _load_credit_info()
 
         row_index = data.get("row_index")
@@ -623,6 +607,7 @@ async def move_to_next_field(
 # Изменение paid кнопками
 # ----------------------------------------------------------------------
 
+
 @router.callback_query(
     CardForm.editing,
     F.data.startswith("set_paid:"),
@@ -662,9 +647,7 @@ async def process_set_paid_callback(
         )
         return
 
-    await callback.message.answer(
-        "Значение сохранено."
-    )
+    await callback.message.answer("Значение сохранено.")
 
     await move_to_next_field(
         callback.message,
@@ -678,6 +661,7 @@ async def process_set_paid_callback(
 # Ввод нового значения поля
 # ----------------------------------------------------------------------
 
+
 @router.message(CardForm.waiting_for_value)
 async def receive_new_field_value(
     message: Message,
@@ -690,11 +674,9 @@ async def receive_new_field_value(
     # Команды не должны записываться в данные карты.
     if value.startswith("/"):
         await message.answer(
-            "Сейчас идёт редактирование карты.\n"
-            "Чтобы выйти, используйте /menu."
+            "Сейчас идёт редактирование карты.\nЧтобы выйти, используйте /menu."
         )
         return
-
 
     data = await state.get_data()
 
@@ -720,7 +702,7 @@ async def receive_new_field_value(
                 "Название карты обязательно.\n\n"
                 "Используйте формат:\n"
                 "<code>НазваниеБанка_1234</code>",
-                parse_mode="HTML"
+                parse_mode="HTML",
             )
             return
 
@@ -731,20 +713,16 @@ async def receive_new_field_value(
                 "<code>НазваниеБанка_1234</code>\n\n"
                 "Например:\n"
                 "<code>Tinkoff_1234</code>",
-                parse_mode="HTML"
+                parse_mode="HTML",
             )
             return
 
         # Проверяем уникальность названия среди всех карт.
         existing_index = get_card_row_index(value)
 
-        if (
-            existing_index is not None
-            and existing_index != row_index
-        ):
+        if existing_index is not None and existing_index != row_index:
             await message.answer(
-                "Карта с таким названием уже существует.\n"
-                "Введите другое название."
+                "Карта с таким названием уже существует.\nВведите другое название."
             )
             return
 
@@ -766,7 +744,7 @@ async def receive_new_field_value(
             await message.answer(
                 "Неверный формат даты.\n"
                 "Введите дату в формате <code>ДД.ММ.ГГГГ</code>.",
-                parse_mode="HTML"
+                parse_mode="HTML",
             )
             return
 
@@ -785,7 +763,7 @@ async def receive_new_field_value(
             await message.answer(
                 "Введите корректную сумму числом.\n"
                 "Например: <code>1500</code> или <code>1500.50</code>.",
-                parse_mode="HTML"
+                parse_mode="HTML",
             )
             return
 
@@ -808,14 +786,10 @@ async def receive_new_field_value(
     )
 
     if not success:
-        await message.answer(
-            "Не удалось сохранить значение."
-        )
+        await message.answer("Не удалось сохранить значение.")
         return
 
-    await message.answer(
-        "✅ Значение сохранено."
-    )
+    await message.answer("✅ Значение сохранено.")
 
     # После сохранения переходим дальше.
     await move_to_next_field(
@@ -827,6 +801,7 @@ async def receive_new_field_value(
 # ----------------------------------------------------------------------
 # Ближайшие платежи
 # ----------------------------------------------------------------------
+
 
 @router.message(
     StateFilter(None),
@@ -843,17 +818,11 @@ async def check_payments_handler(message: Message):
 
     payments = get_all_unpaid_payments()
     if not payments:
-        await message.answer(
-            "Неоплаченных платежей нет."
-        )
+        await message.answer("Неоплаченных платежей нет.")
         return
 
-    text = (
-        "📅 <b>Неоплаченные платежи</b>\n\n"
-        + "\n\n".join(
-            payment["text"]
-            for payment in payments
-        )
+    text = "📅 <b>Неоплаченные платежи</b>\n\n" + "\n\n".join(
+        payment["text"] for payment in payments
     )
 
     await message.answer(text, parse_mode="HTML")
@@ -862,6 +831,7 @@ async def check_payments_handler(message: Message):
 # ----------------------------------------------------------------------
 # Общая сумма долга
 # ----------------------------------------------------------------------
+
 
 @router.message(
     StateFilter(None),
@@ -881,16 +851,9 @@ async def total_debt_handler(message: Message):
     if debt.is_integer():
         debt_text = f"{int(debt):,}".replace(",", " ")
     else:
-        debt_text = (
-            f"{debt:,.2f}"
-            .replace(",", " ")
-            .replace(".", ",")
-        )
+        debt_text = f"{debt:,.2f}".replace(",", " ").replace(".", ",")
 
-    await message.answer(
-        f"💰 Общая сумма долга: <b>{debt_text}</b>",
-        parse_mode="HTML"
-    )
+    await message.answer(f"💰 Общая сумма долга: <b>{debt_text}</b>", parse_mode="HTML")
 
 
 # ----------------
@@ -925,6 +888,7 @@ async def delete_card_handler(callback: CallbackQuery):
     )
 
     await callback.answer()
+
 
 @router.callback_query(F.data.startswith("confirm_delete:"))
 async def confirm_delete_card_handler(callback: CallbackQuery):

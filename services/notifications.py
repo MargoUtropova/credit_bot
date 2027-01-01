@@ -1,4 +1,3 @@
-
 import asyncio
 from datetime import datetime, timedelta
 
@@ -10,11 +9,10 @@ from funcs.data import (
 )
 from keyboards.keyboards import get_paid_keyboard
 
-
-
 # ============================================================================
 # Отправка напоминаний одному пользователю
 # ============================================================================
+
 
 async def send_payment_reminders(
     bot: Bot,
@@ -30,15 +28,15 @@ async def send_payment_reminders(
         await bot.send_message(
             chat_id=chat_id,
             text=payment["text"],
-            reply_markup=get_paid_keyboard(
-                payment["card_name"]
-            ),
+            reply_markup=get_paid_keyboard(payment["card_name"]),
             parse_mode="HTML",
         )
+
 
 # ============================================================================
 # Ежедневная проверка платежей
 # ============================================================================
+
 
 async def payment_reminder(
     bot: Bot,
@@ -69,9 +67,7 @@ async def payment_reminder(
                     reminders=reminders,
                 )
 
-            next_run = (
-                now + timedelta(days=1)
-            ).replace(
+            next_run = (now + timedelta(days=1)).replace(
                 hour=10,
                 minute=0,
                 second=0,
@@ -86,8 +82,6 @@ async def payment_reminder(
                 microsecond=0,
             )
 
-        seconds_until_run = (
-            next_run - now
-        ).total_seconds()
+        seconds_until_run = (next_run - now).total_seconds()
 
         await asyncio.sleep(seconds_until_run)

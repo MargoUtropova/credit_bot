@@ -3,9 +3,14 @@ from datetime import date, timedelta
 
 import pandas as pd
 
+from funcs.formatting import (
+    _build_card_report,
+    _format_date,
+    _format_money,
+    _is_empty,
+    _is_paid,
+)
 from lexicon.lexicon import CARD_FIELDS_LONG, CARD_INFO_NAMES, USERS_COLUMNS
-from funcs.formatting import _build_card_report, _format_date, _format_money, _is_empty, _is_paid
-
 
 CREDIT_INFO_FILE = r"credit_info/credit_info.csv"
 USERS_FILE = r"credit_info/users.csv"
@@ -15,18 +20,23 @@ USERS_FILE = r"credit_info/users.csv"
 # Работа с CSV
 # ----------------------------------------------------------------------
 
+
 def _load_credit_info() -> pd.DataFrame:
     """Загрузить credit_info.csv и привести его к ожидаемой структуре."""
     if not os.path.exists(CREDIT_INFO_FILE):
         return pd.DataFrame(columns=CARD_INFO_NAMES.keys())
 
-    df = pd.read_csv(CREDIT_INFO_FILE, encoding="utf-8", dtype={
+    df = pd.read_csv(
+        CREDIT_INFO_FILE,
+        encoding="utf-8",
+        dtype={
             "card_name": "string",
             "telegram_chat_id": "string",
             "bic": "string",
             "account": "string",
-            "remarks": "string"
-        },)
+            "remarks": "string",
+        },
+    )
 
     for column in CARD_INFO_NAMES:
         if column not in df.columns:
@@ -65,15 +75,13 @@ def _save_users(df: pd.DataFrame) -> None:
 # Пользователи
 # ----------------------------------------------------------------------
 
+
 def register_user(nickname: str, chat_id: int) -> None:
     """Зарегистрировать пользователя или обновить его nickname."""
     users = _load_users()
     chat_id_str = str(chat_id)
 
-    mask = (
-        users["telegram_chat_id"].astype(str).str.strip()
-        == chat_id_str
-    )
+    mask = users["telegram_chat_id"].astype(str).str.strip() == chat_id_str
 
     if mask.any():
         index = users.index[mask][0]
@@ -108,10 +116,7 @@ def _get_username(chat_id: int) -> str:
     """Найти nickname пользователя по telegram_chat_id."""
     users = _load_users()
 
-    mask = (
-        users["telegram_chat_id"].astype(str).str.strip()
-        == str(chat_id).strip()
-    )
+    mask = users["telegram_chat_id"].astype(str).str.strip() == str(chat_id).strip()
     matched = users.loc[mask]
 
     if matched.empty:
@@ -128,13 +133,12 @@ def _get_username(chat_id: int) -> str:
 # Поиск и принадлежность карты
 # ----------------------------------------------------------------------
 
+
 def get_card_row_index(card_name: str) -> int | None:
     """Найти карту глобально по уникальному card_name."""
     df = _load_credit_info()
     card_name = card_name.strip().casefold()
-    mask = (
-        df["card_name"].fillna("").astype(str).str.strip() == card_name
-    )
+    mask = df["card_name"].fillna("").astype(str).str.strip() == card_name
     matched = df.index[mask]
 
     if len(matched) == 0:
@@ -147,12 +151,8 @@ def get_user_card_row_index(chat_id: int, card_name: str) -> int | None:
     """Найти карту только среди карт указанного пользователя."""
     df = _load_credit_info()
 
-    mask = (
-        df["telegram_chat_id"].astype(str).str.strip()
-        == str(chat_id).strip()
-    ) & (
-        df["card_name"].fillna("").astype(str).str.strip()
-        == card_name.strip()
+    mask = (df["telegram_chat_id"].astype(str).str.strip() == str(chat_id).strip()) & (
+        df["card_name"].fillna("").astype(str).str.strip() == card_name.strip()
     )
 
     matched = df.index[mask]
@@ -166,6 +166,7 @@ def get_user_card_row_index(chat_id: int, card_name: str) -> int | None:
 # ----------------------------------------------------------------------
 # Создание / удаление карт
 # ----------------------------------------------------------------------
+
 
 def create_empty_card(chat_id: int) -> int:
     """Создать пустую строку новой карты и вернуть её индекс."""
@@ -196,6 +197,7 @@ def delete_card_row(chat_id: int, row_index: int) -> bool:
     _save_credit_info(df)
     return True
 
+
 # Удаление карты из файла принудительно польз-лем
 def delete_card(
     chat_id: int,
@@ -213,26 +215,24 @@ def delete_card(
 
     df = _load_credit_info()
 
-    mask = (
-        df["telegram_chat_id"].astype(str).str.strip()
-        == str(chat_id).strip()
-    ) & (
-        df["card_name"].astype(str).str.strip()
-        == str(card_name).strip()
+    mask = (df["telegram_chat_id"].astype(str).str.strip() == str(chat_id).strip()) & (
+        df["card_name"].astype(str).str.strip() == str(card_name).strip()
     )
 
     if not mask.any():
         return False
 
-    df = df.loc[~mask].copy() # все, что не совпадает по фильтру, удаляется
+    df = df.loc[~mask].copy()  # все, что не совпадает по фильтру, удаляется
 
     _save_credit_info(df)
 
     return True
 
+
 # ----------------------------------------------------------------------
 # Изменение полей
 # ----------------------------------------------------------------------
+
 
 def update_card_field(
     chat_id: int,
@@ -301,6 +301,7 @@ def update_card_timestamp(chat_id: int, row_index: int) -> bool:
 # Информация о карте
 # ----------------------------------------------------------------------
 
+
 def get_detailed_card_info(chat_id: int, card_name: str) -> str | None:
     """
     Получить подробную информацию о карте.
@@ -322,13 +323,13 @@ def get_detailed_card_info(chat_id: int, card_name: str) -> str | None:
 # Общая сумма долга
 # ----------------------------------------------------------------------
 
+
 def total_debt(chat_id: int) -> float:
     """Посчитать общую сумму долга только текущего пользователя."""
     df = _load_credit_info()
 
     user_cards = df[
-        df["telegram_chat_id"].astype(str).str.strip()
-        == str(chat_id).strip()
+        df["telegram_chat_id"].astype(str).str.strip() == str(chat_id).strip()
     ]
 
     if user_cards.empty:
@@ -341,6 +342,7 @@ def total_debt(chat_id: int) -> float:
 # ----------------------------------------------------------------------
 # Оплата карты
 # ----------------------------------------------------------------------
+
 
 def mark_card_as_paid(chat_id: int, card_name: str) -> bool:
     """Отметить собственную карту как оплаченную."""
@@ -360,6 +362,7 @@ def mark_card_as_paid(chat_id: int, card_name: str) -> bool:
 # ----------------------------------------------------------------------
 # Общий помощник для платежей
 # ----------------------------------------------------------------------
+
 
 def _build_payment_item(row: pd.Series) -> dict | None:
     """Сформировать единый объект платежа для ручного и автоматического вывода."""
@@ -381,11 +384,7 @@ def _build_payment_item(row: pd.Series) -> dict | None:
         chat_id = row["telegram_chat_id"]
 
     nickname = _get_username(chat_id)
-    card_name = (
-        "—"
-        if _is_empty(row["card_name"])
-        else str(row["card_name"]).strip()
-    )
+    card_name = "—" if _is_empty(row["card_name"]) else str(row["card_name"]).strip()
 
     text = (
         f"<b>{nickname}</b>\n"

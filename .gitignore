@@ -15,6 +15,7 @@ __pycache__/
 credit_info/
 __init__.py
 user_old.py
+credentials.json
 
 # temporary files
 tmp.py
