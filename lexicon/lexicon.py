@@ -97,7 +97,6 @@ get_detailed_card_info() из funcs.py.
 """
 
 CARD_INFO_NAMES = {
-    # grace_till,check_date,min_pay,pay_until,debt,limit,updated,paid,card_name,telegram_chat_id,bic,account
     "card_name": "Название карты",
     "grace_till": "Грейс-период",
     "check_date": "Дата выписки",

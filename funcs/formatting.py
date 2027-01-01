@@ -104,19 +104,19 @@ def _get_field_prompt(field: str, value) -> str:
 def _build_card_report(row: pd.Series) -> str:
     """Сформировать подробную информацию о карте."""
     try:
-        chat_id = int(float(row["telegram_chat_id"]))
+        int(float(row["telegram_chat_id"]))
     except (ValueError, TypeError):
-        chat_id = row["telegram_chat_id"]
+        row["telegram_chat_id"]
 
     # Импорт внутри функции исключает циклический импорт data -> formatting.
-    from .data import _get_username
+    # from .data import _get_username
 
-    nickname = _get_username(chat_id)
+    # nickname = _get_username(chat_id)
 
     card_name = "—" if _is_empty(row["card_name"]) else str(row["card_name"]).strip()
 
     text = (
-        f"<b>{nickname}</b>\n\n"
+        # f"<b>{nickname}</b>\n\n"
         f"💳 <b>{card_name}</b>\n\n"
         f"Грейс-период: {_format_date(row['grace_till'])}\n"
         f"Дата выписки: {_format_date(row['check_date'])}\n"

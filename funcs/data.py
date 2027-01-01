@@ -1,8 +1,9 @@
-import os
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
+import gspread
 import pandas as pd
 
+from config.config import load_config
 from funcs.formatting import (
     _build_card_report,
     _format_date,
@@ -10,53 +11,71 @@ from funcs.formatting import (
     _is_empty,
     _is_paid,
 )
-from lexicon.lexicon import CARD_FIELDS_LONG, CARD_INFO_NAMES, USERS_COLUMNS
+from lexicon.lexicon import CARD_INFO_NAMES, USERS_COLUMNS
 
-CREDIT_INFO_FILE = r"credit_info/credit_info.csv"
-USERS_FILE = r"credit_info/users.csv"
+# Инициализация подключения к Google Таблице
+_config = load_config()
+_gc = gspread.service_account(filename=_config.gsheets.credentials_path)
+_spreadsheet = _gc.open_by_key(_config.gsheets.spreadsheet_id)
+ALL_CARD_COLUMNS = list(CARD_INFO_NAMES.keys())
+
+
+def _get_worksheet(title: str, headers: list[str]) -> gspread.Worksheet:
+    """Получить лист по имени или создать его с нужными заголовками."""
+    try:
+        return _spreadsheet.worksheet(title)
+    except gspread.WorksheetNotFound:
+        ws = _spreadsheet.add_worksheet(title=title, rows=100, cols=len(headers))
+        ws.append_row(headers)
+        return ws
 
 
 # ----------------------------------------------------------------------
-# Работа с CSV
+# Работа с Google Таблицами
 # ----------------------------------------------------------------------
 
 
 def _load_credit_info() -> pd.DataFrame:
-    """Загрузить credit_info.csv и привести его к ожидаемой структуре."""
-    if not os.path.exists(CREDIT_INFO_FILE):
-        return pd.DataFrame(columns=CARD_INFO_NAMES.keys())
+    """Загрузить данные кредитных карт из Google Таблицы."""
+    ws = _get_worksheet("credit_info", ALL_CARD_COLUMNS)
+    records = ws.get_all_records()
 
-    df = pd.read_csv(
-        CREDIT_INFO_FILE,
-        encoding="utf-8",
-        dtype={
-            "card_name": "string",
-            "telegram_chat_id": "string",
-            "bic": "string",
-            "account": "string",
-            "remarks": "string",
-        },
-    )
+    if not records:
+        return pd.DataFrame(columns=ALL_CARD_COLUMNS)
 
-    for column in CARD_INFO_NAMES:
+    df = pd.DataFrame(records)
+
+    for column in ALL_CARD_COLUMNS:
         if column not in df.columns:
             df[column] = ""
-
-    return df[CARD_INFO_NAMES.keys()]
+    df = df.astype(object)  # костыль для google sheets
+    return df[ALL_CARD_COLUMNS]
 
 
 def _save_credit_info(df: pd.DataFrame) -> None:
-    """Сохранить таблицу кредитных карт."""
-    os.makedirs(os.path.dirname(CREDIT_INFO_FILE), exist_ok=True)
-    df.to_csv(CREDIT_INFO_FILE, index=False, encoding="utf-8")
+    """Сохранить таблицу кредитных карт в Google Таблицу."""
+    ws = _get_worksheet("credit_info", ALL_CARD_COLUMNS)
+
+    for column in ALL_CARD_COLUMNS:
+        if column not in df.columns:
+            df[column] = ""
+
+    clean_df = df[ALL_CARD_COLUMNS].fillna("")
+    rows = [ALL_CARD_COLUMNS] + clean_df.astype(str).values.tolist()
+
+    ws.clear()
+    ws.update(rows, value_input_option="RAW")
 
 
 def _load_users() -> pd.DataFrame:
-    """Загрузить users.csv и привести его к ожидаемой структуре."""
-    if not os.path.exists(USERS_FILE):
+    """Загрузить пользователей из Google Таблицы."""
+    ws = _get_worksheet("users", USERS_COLUMNS)
+    records = ws.get_all_records()
+
+    if not records:
         return pd.DataFrame(columns=USERS_COLUMNS)
 
-    df = pd.read_csv(USERS_FILE, encoding="utf-8")
+    df = pd.DataFrame(records)
 
     for column in USERS_COLUMNS:
         if column not in df.columns:
@@ -66,9 +85,74 @@ def _load_users() -> pd.DataFrame:
 
 
 def _save_users(df: pd.DataFrame) -> None:
-    """Сохранить таблицу пользователей."""
-    os.makedirs(os.path.dirname(USERS_FILE), exist_ok=True)
-    df.to_csv(USERS_FILE, index=False, encoding="utf-8")
+    """Сохранить таблицу пользователей в Google Таблицу."""
+    ws = _get_worksheet("users", USERS_COLUMNS)
+
+    clean_df = df[USERS_COLUMNS].fillna("")
+    rows = [USERS_COLUMNS] + clean_df.astype(str).values.tolist()
+
+    ws.clear()
+    ws.update(rows, value_input_option="USER_ENTERED")
+
+
+# старая логика до перехода на гугл таблицы
+# CREDIT_INFO_FILE = r"credit_info/credit_info.csv"
+# USERS_FILE = r"credit_info/users.csv"
+
+
+# ----------------------------------------------------------------------
+# Работа с CSV
+# # ----------------------------------------------------------------------
+
+
+# def _load_credit_info() -> pd.DataFrame:
+#     """Загрузить credit_info.csv и привести его к ожидаемой структуре."""
+#     if not os.path.exists(CREDIT_INFO_FILE):
+#         return pd.DataFrame(columns=CARD_INFO_NAMES.keys())
+
+#     df = pd.read_csv(
+#         CREDIT_INFO_FILE,
+#         encoding="utf-8",
+#         dtype={
+#             "card_name": "string",
+#             "telegram_chat_id": "string",
+#             "bic": "string",
+#             "account": "string",
+#             "remarks": "string",
+#         },
+#     )
+
+#     for column in CARD_INFO_NAMES:
+#         if column not in df.columns:
+#             df[column] = ""
+
+#     return df[CARD_INFO_NAMES.keys()]
+
+
+# def _save_credit_info(df: pd.DataFrame) -> None:
+#     """Сохранить таблицу кредитных карт."""
+#     os.makedirs(os.path.dirname(CREDIT_INFO_FILE), exist_ok=True)
+#     df.to_csv(CREDIT_INFO_FILE, index=False, encoding="utf-8")
+
+
+# def _load_users() -> pd.DataFrame:
+#     """Загрузить users.csv и привести его к ожидаемой структуре."""
+#     if not os.path.exists(USERS_FILE):
+#         return pd.DataFrame(columns=USERS_COLUMNS)
+
+#     df = pd.read_csv(USERS_FILE, encoding="utf-8")
+
+#     for column in USERS_COLUMNS:
+#         if column not in df.columns:
+#             df[column] = ""
+
+#     return df[USERS_COLUMNS]
+
+
+# def _save_users(df: pd.DataFrame) -> None:
+#     """Сохранить таблицу пользователей."""
+#     os.makedirs(os.path.dirname(USERS_FILE), exist_ok=True)
+#     df.to_csv(USERS_FILE, index=False, encoding="utf-8")
 
 
 # ----------------------------------------------------------------------
@@ -112,21 +196,21 @@ def get_users() -> list[int]:
     return result
 
 
-def _get_username(chat_id: int) -> str:
-    """Найти nickname пользователя по telegram_chat_id."""
-    users = _load_users()
+# def _get_username(chat_id: int) -> str:
+#     """Найти nickname пользователя по telegram_chat_id."""
+#     users = _load_users()
 
-    mask = users["telegram_chat_id"].astype(str).str.strip() == str(chat_id).strip()
-    matched = users.loc[mask]
+#     mask = users["telegram_chat_id"].astype(str).str.strip() == str(chat_id).strip()
+#     matched = users.loc[mask]
 
-    if matched.empty:
-        return "Пользователь"
+#     if matched.empty:
+#         return "Пользователь"
 
-    nickname = matched.iloc[0]["nickname"]
-    if _is_empty(nickname):
-        return "Пользователь"
+#     nickname = matched.iloc[0]["nickname"]
+#     if _is_empty(nickname):
+#         return "Пользователь"
 
-    return str(nickname).strip()
+#     return str(nickname).strip()
 
 
 # ----------------------------------------------------------------------
@@ -172,7 +256,7 @@ def create_empty_card(chat_id: int) -> int:
     """Создать пустую строку новой карты и вернуть её индекс."""
     df = _load_credit_info()
 
-    new_row = {column: "" for column in CARD_FIELDS_LONG}
+    new_row = {column: "" for column in ALL_CARD_COLUMNS}
     new_row["paid"] = False
     new_row["telegram_chat_id"] = chat_id
 
@@ -272,11 +356,11 @@ def update_card_field(
 
         if old_normalized != new_normalized:
             df.at[row_index, "grace_till"] = value
-            df.at[row_index, "paid"] = False
+            df.at[row_index, "paid"] = "FALSE"
         # Если значение реально не изменилось, paid сохраняем.
     else:
         df.at[row_index, field] = value
-
+    df.at[row_index, "updated"] = date.today().isoformat()
     _save_credit_info(df)
     return True
 
@@ -352,7 +436,7 @@ def mark_card_as_paid(chat_id: int, card_name: str) -> bool:
         return False
 
     df = _load_credit_info()
-    df.at[row_index, "paid"] = True
+    df.at[row_index, "paid"] = "TRUE"
     df.at[row_index, "updated"] = date.today().isoformat()
 
     _save_credit_info(df)
@@ -369,25 +453,25 @@ def _build_payment_item(row: pd.Series) -> dict | None:
     if _is_paid(row["paid"]) or _is_empty(row["pay_until"]):
         return None
 
-    try:
-        pay_until_date = pd.to_datetime(
-            str(row["pay_until"]).strip(),
-            format="%Y-%m-%d",
-            errors="raise",
-        ).date()
-    except (ValueError, TypeError):
-        return None
+    text_date = str(row["pay_until"]).strip()
+    pay_until_date = None
+    for fmt in ("%Y-%m-%d", "%d.%m.%Y"):
+        try:
+            pay_until_date = datetime.strptime(text_date, fmt).date()
+            break
+        except ValueError:
+            continue
 
     try:
         chat_id = int(float(row["telegram_chat_id"]))
     except (ValueError, TypeError):
         chat_id = row["telegram_chat_id"]
 
-    nickname = _get_username(chat_id)
+    # nickname = _get_username(chat_id)
     card_name = "—" if _is_empty(row["card_name"]) else str(row["card_name"]).strip()
 
     text = (
-        f"<b>{nickname}</b>\n"
+        # f"<b>{nickname}</b>\n"
         f"💳 {card_name}\n"
         f"Оплатить до: {_format_date(row['pay_until'])}\n"
         f"Минимальный платеж: {_format_money(row['min_pay'])}\n"
@@ -396,7 +480,7 @@ def _build_payment_item(row: pd.Series) -> dict | None:
 
     return {
         "chat_id": chat_id,
-        "nickname": nickname,
+        # "nickname": nickname,
         "card_name": card_name,
         "date": pay_until_date,
         "text": text,

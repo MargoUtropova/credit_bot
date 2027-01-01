@@ -18,12 +18,22 @@ class LogSettings:
     format: str
 
 
+#  добавлено для связи с гугл таблицами
+@dataclass
+class GoogleSheetsSettings:
+    """Настройки доступа к Google Таблицам."""
+
+    credentials_path: str
+    spreadsheet_id: str
+
+
 @dataclass
 class Config:
     """Основная конфигурация приложения."""
 
     bot: TgBot
     log: LogSettings
+    gsheets: GoogleSheetsSettings  # добавлено для связи с гугл таблицами
 
 
 def load_config(path: str | None = None) -> Config:
@@ -53,5 +63,10 @@ def load_config(path: str | None = None) -> Config:
         log=LogSettings(
             level=env("LOG_LEVEL"),
             format=env("LOG_FORMAT"),
+        ),
+        # связь с гугл таблицами
+        gsheets=GoogleSheetsSettings(
+            credentials_path=env("GOOGLE_CREDENTIALS_PATH", "credentials.json"),
+            spreadsheet_id=env("SPREADSHEET_ID"),
         ),
     )

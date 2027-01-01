@@ -319,3 +319,39 @@ def get_delete_card_keyboard(
     return InlineKeyboardMarkup(
         inline_keyboard=keyboard,
     )
+
+
+# ------------------------------------------------------------------------------
+#      КЛАВИАТУРА ВВОДА ЧИСЕЛ
+# -------------------------------------------------------------------------------
+
+
+def get_numpad_keyboard() -> InlineKeyboardMarkup:
+    """Создать inline-клавиатуру для ввода суммы (калькулятор)."""
+    buttons = [
+        [
+            InlineKeyboardButton(text="1", callback_data="numpad:1"),
+            InlineKeyboardButton(text="2", callback_data="numpad:2"),
+            InlineKeyboardButton(text="3", callback_data="numpad:3"),
+        ],
+        [
+            InlineKeyboardButton(text="4", callback_data="numpad:4"),
+            InlineKeyboardButton(text="5", callback_data="numpad:5"),
+            InlineKeyboardButton(text="6", callback_data="numpad:6"),
+        ],
+        [
+            InlineKeyboardButton(text="7", callback_data="numpad:7"),
+            InlineKeyboardButton(text="8", callback_data="numpad:8"),
+            InlineKeyboardButton(text="9", callback_data="numpad:9"),
+        ],
+        [
+            InlineKeyboardButton(text=".", callback_data="numpad:."),
+            InlineKeyboardButton(text="0", callback_data="numpad:0"),
+            InlineKeyboardButton(text="⌫", callback_data="numpad:back"),
+        ],
+        [
+            InlineKeyboardButton(text="✅ Готово", callback_data="numpad:done"),
+            _get_back_button(),
+        ],
+    ]
+    return InlineKeyboardMarkup(inline_keyboard=buttons)

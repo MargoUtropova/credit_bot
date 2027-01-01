@@ -1,11 +1,13 @@
 from aiogram import F, Router
 from aiogram.filters import Command, StateFilter
+from aiogram.filters.callback_data import CallbackData
 from aiogram.fsm.context import FSMContext
 from aiogram.types import (
     CallbackQuery,
     Message,
     ReplyKeyboardRemove,
 )
+from aiogram_calendar import SimpleCalendar, SimpleCalendarCallback
 
 from funcs.data import (
     _load_credit_info,
@@ -30,11 +32,13 @@ from funcs.validation import (
     normalize_text,
 )
 from keyboards.keyboards import (
+    _get_back_button,
     get_all_cards_keyboard,
     get_cards_delete_keyboard,
     get_cards_keyboard,
     get_delete_card_keyboard,
     get_edit_field_keyboard,
+    get_numpad_keyboard,
     get_paid_edit_keyboard,
     get_paid_keyboard,
     menu_keyboard,
@@ -81,7 +85,7 @@ async def show_current_field(
     data = await state.get_data()
 
     row_index = data.get("row_index")
-    field_index = data.get("field_index", 0)
+    # field_index = data.get("field_index", 0)
 
     if row_index is None:
         await state.clear()
@@ -494,7 +498,7 @@ async def process_field_edit_callback(
     await state.set_state(CardForm.waiting_for_value)
 
     field_title = CARD_INFO_NAMES[field]
-
+    reply_markup = None
     if field == "card_name":
         text = (
             f"<b>{field_title}</b>\n\n"
@@ -507,9 +511,17 @@ async def process_field_edit_callback(
         text = (
             f"<b>{field_title}</b>\n\nВведите дату в формате:\n<code>ДД.ММ.ГГГГ</code>"
         )
+        reply_markup = await SimpleCalendar().start_calendar()
+        reply_markup.inline_keyboard[-1][1] = _get_back_button()
 
     elif field in {"min_pay", "debt", "limit"}:
-        text = f"<b>{field_title}</b>\n\nВведите сумму числом."
+        await state.update_data(numpad_buffer="")
+        text = (
+            f"<b>{field_title}</b>\n\n"
+            "Введённая сумма: <code>0</code>\n\n"
+            "Наберите число кнопками ниже или отправьте сообщением:"
+        )
+        reply_markup = get_numpad_keyboard()
 
     elif field == "paid":
         text = "<b>Оплачено</b>\n\nВыберите нужный статус кнопками ниже."
@@ -517,7 +529,7 @@ async def process_field_edit_callback(
     else:
         text = f"Введите новое значение для поля «{field_title}»."
 
-    await callback.message.answer(text, parse_mode="HTML")
+    await callback.message.answer(text, reply_markup=reply_markup, parse_mode="HTML")
 
     await callback.answer()
 
@@ -796,6 +808,145 @@ async def receive_new_field_value(
         message,
         state,
     )
+
+
+@router.callback_query(
+    CardForm.waiting_for_value,
+    SimpleCalendarCallback.filter(),
+)
+async def process_simple_calendar(
+    callback: CallbackQuery,
+    callback_data: CallbackData,
+    state: FSMContext,
+):
+    """Обработать выбор даты на inline-календаре."""
+    calendar = SimpleCalendar()
+    selected, selected_date = await calendar.process_selection(callback, callback_data)
+
+    if selected:
+        data = await state.get_data()
+        row_index = data.get("row_index")
+        field = _get_current_field(data)
+
+        if row_index is None or field is None:
+            await state.clear()
+            await callback.message.answer(
+                "Редактирование прервано.",
+                reply_markup=menu_keyboard,
+            )
+            await callback.answer()
+            return
+
+        # Сохраняем дату в стандартном формате YYYY-MM-DD
+        formatted_value = selected_date.strftime("%Y-%m-%d")
+
+        success = update_card_field(
+            chat_id=callback.message.chat.id,
+            row_index=row_index,
+            field=field,
+            value=formatted_value,
+        )
+
+        if not success:
+            await callback.message.answer("Не удалось сохранить дату.")
+            await callback.answer()
+            return
+
+        await callback.message.answer(
+            f"✅ Выбрана дата: <b>{selected_date.strftime('%d.%m.%Y')}</b>",
+            parse_mode="HTML",
+        )
+        await move_to_next_field(callback.message, state)
+    elif callback.message.reply_markup:
+        # Если пользователь просто перелистнул месяц, возвращаем кнопку вниз календаря
+        markup = callback.message.reply_markup
+        markup.inline_keyboard[-1][1] = _get_back_button()
+        await callback.message.edit_reply_markup(reply_markup=markup)
+    await callback.answer()
+
+
+@router.callback_query(
+    CardForm.waiting_for_value,
+    F.data.startswith("numpad:"),
+)
+async def process_numpad_callback(
+    callback: CallbackQuery,
+    state: FSMContext,
+):
+    """Обработать нажатия на цифровую inline-клавиатуру."""
+    action = callback.data.split(":", 1)[1]
+    data = await state.get_data()
+
+    buffer = data.get("numpad_buffer", "")
+    field = _get_current_field(data)
+    row_index = data.get("row_index")
+
+    if field is None or row_index is None:
+        await state.clear()
+        await callback.message.answer(
+            "Редактирование прервано.",
+            reply_markup=menu_keyboard,
+        )
+        await callback.answer()
+        return
+
+    # 1. Нажатие «Готово» — сохраняем итоговое число в Google Таблицу
+    if action == "done":
+        if not buffer:
+            await callback.answer("Сначала введите сумму.", show_alert=True)
+            return
+
+        try:
+            converted_value = normalize_money(buffer)
+        except ValueError:
+            await callback.answer("Некорректная сумма.", show_alert=True)
+            return
+
+        success = update_card_field(
+            chat_id=callback.message.chat.id,
+            row_index=row_index,
+            field=field,
+            value=converted_value,
+        )
+
+        if not success:
+            await callback.message.answer("Не удалось сохранить значение.")
+            await callback.answer()
+            return
+
+        await state.update_data(numpad_buffer="")
+        await callback.message.edit_text(
+            f"✅ <b>{CARD_INFO_NAMES[field]}</b>: <code>{converted_value}</code>",
+            parse_mode="HTML",
+        )
+        await move_to_next_field(callback.message, state)
+        await callback.answer()
+        return
+
+    # 2. Обработка цифр, точки и стирания
+    if action == "back":
+        buffer = buffer[:-1]
+    elif action == ".":
+        if "." not in buffer:
+            buffer = "0." if not buffer else buffer + "."
+    else:
+        # Ограничиваем длину, чтобы не натыкать лишнего
+        if len(buffer) < 12:
+            buffer = action if buffer == "0" else buffer + action
+
+    await state.update_data(numpad_buffer=buffer)
+
+    display_value = buffer if buffer else "0"
+    field_title = CARD_INFO_NAMES[field]
+
+    await callback.message.edit_text(
+        f"<b>{field_title}</b>\n\n"
+        f"Введённая сумма: <code>{display_value}</code>\n\n"
+        "Наберите число кнопками ниже или отправьте сообщением:",
+        reply_markup=get_numpad_keyboard(),
+        parse_mode="HTML",
+    )
+    await callback.answer()
 
 
 # ----------------------------------------------------------------------

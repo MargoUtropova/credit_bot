@@ -45,7 +45,8 @@ async def payment_reminder(
     payment_reminder()
         ├── get_users() → список пользователей
         ├── get_payments_for_reminder() → общий список уведомлений
-        └── async def send_payment_reminders → отправляет каждый текст каждому пользователю
+        └── async def send_payment_reminders → отправляет каждый текст
+            каждому пользователю
 
     Запускает постоянный цикл ежедневной проверки платежей.
 
